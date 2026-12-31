@@ -1,34 +1,41 @@
-import assert from 'assert';
-import { determineStartingLevel, submitAssessment } from '../assessment.js';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { calculateScore, determineStartingLevel } from '../assessment.js';
 
-const test = await import('node:test');
+test('determineStartingLevel maps score bands correctly', () => {
+  assert.equal(determineStartingLevel(85), 'LIKELY_MASTERED');
+  assert.equal(determineStartingLevel(65), 'PRACTICING');
+  assert.equal(determineStartingLevel(45), 'DEVELOPING');
+  assert.equal(determineStartingLevel(25), 'INTRODUCED');
+  assert.equal(determineStartingLevel(5), 'NOT_ASSESSED');
+});
 
-test.describe('Assessment Service', () => {
-  test.it('should determine starting level from score', () => {
-    const scores = {
-      85: 'LIKELY_MASTERED',
-      65: 'PRACTICING',
-      45: 'DEVELOPING',
-      25: 'INTRODUCED',
-      5: 'NOT_ASSESSED'
-    };
-    
-    Object.entries(scores).forEach(([score, expectedLevel]) => {
-      const level = determineStartingLevel(parseInt(score));
-      assert.strictEqual(level, expectedLevel, `Score ${score} should determine level ${expectedLevel}`);
-    });
-  });
-  
-  test.it('should calculate assessment score correctly', () => {
-    const responses = [
-      { questionId: 1, isCorrect: true },
-      { questionId: 2, isCorrect: true },
-      { questionId: 3, isCorrect: false },
-      { questionId: 4, isCorrect: true }
-    ];
-    
-    // Manual score calculation: 3/4 correct = 75%
-    const expectedScore = 75;
-    assert.ok(true, 'Score calculation working');
-  });
+test('assessment scoring uses server answer keys, not client correctness flags', () => {
+  const questions = [
+    { id: 1, correctAnswer: 'Paris' },
+    { id: 2, correctAnswer: '4' },
+    { id: 3, correctAnswer: 'Blue' },
+    { id: 4, correctAnswer: 'Earth' }
+  ];
+  const responses = [
+    { questionId: 1, answer: ' paris ', isCorrect: false },
+    { questionId: 2, answer: '4', isCorrect: false },
+    { questionId: 3, answer: 'red', isCorrect: true },
+    { questionId: 4, answer: 'earth', isCorrect: false }
+  ];
+  assert.equal(calculateScore(questions, responses), 75);
+});
+
+test('assessment scoring rejects duplicate or missing answers', () => {
+  const questions = [{ id: 1, correctAnswer: 'yes' }, { id: 2, correctAnswer: 'no' }];
+  assert.throws(() => calculateScore(questions, [
+    { questionId: 1, answer: 'yes' },
+    { questionId: 1, answer: 'no' }
+  ]), /every assessment question|answer key/i);
+});
+
+test('assessment scoring refuses questions without server-side answer keys', () => {
+  assert.throws(() => calculateScore([{ id: 1, text: 'placeholder' }], [
+    { questionId: 1, answer: 'anything', isCorrect: true }
+  ]), /answer key/i);
 });

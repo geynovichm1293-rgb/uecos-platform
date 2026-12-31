@@ -28,28 +28,47 @@ export async function createDiagnosticAssessment(learnerId, topicId, questions) 
  */
 export async function submitAssessment(assessmentId, learnerId, responses) {
   const pool = getPool();
-  
+
+  if (!Array.isArray(responses) || responses.length === 0) {
+    const error = new Error('Responses must be a non-empty array');
+    error.status = 400;
+    throw error;
+  }
+
   try {
-    // Calculate score
-    const score = calculateScore(responses);
-    
+    const existing = await pool.query(
+      `SELECT id, questions, status FROM assessments
+       WHERE id = $1 AND learner_id = $2`,
+      [assessmentId, learnerId]
+    );
+
+    if (existing.rows.length === 0 || existing.rows[0].status !== 'in_progress') {
+      const error = new Error('Assessment not found, already completed, or not owned by this learner');
+      error.status = 404;
+      throw error;
+    }
+
+    const questions = existing.rows[0].questions;
+    const score = calculateScore(questions, responses);
     const result = await pool.query(
-      `UPDATE assessments 
+      `UPDATE assessments
        SET responses = $1, score = $2, status = $3, completed_at = CURRENT_TIMESTAMP
        WHERE id = $4 AND learner_id = $5 AND status = 'in_progress'
        RETURNING *`,
       [JSON.stringify(responses), score, 'completed', assessmentId, learnerId]
     );
-    
+
     if (result.rows.length === 0) {
-      const error = new Error('Assessment not found, already completed, or not owned by this learner');
-      error.status = 404;
+      const error = new Error('Assessment was already submitted');
+      error.status = 409;
       throw error;
     }
+
     logger.info('Assessment submitted', { assessmentId, learnerId, score });
     return result.rows[0];
   } catch (error) {
-    logger.error('❌ Assessment submission failed', { error: error.message });
+    if (error.status) throw error;
+    logger.error('Assessment submission failed', { error: error.message });
     throw error;
   }
 }
@@ -71,11 +90,34 @@ export async function getAssessment(assessmentId) {
 /**
  * Calculate score from responses
  */
-function calculateScore(responses) {
-  if (!responses || responses.length === 0) return 0;
-  
-  const correctCount = responses.filter(r => r.isCorrect).length;
-  return Math.round((correctCount / responses.length) * 100);
+function calculateScore(questions, responses) {
+  const questionList = Array.isArray(questions) ? questions : [];
+  if (questionList.length === 0) {
+    const error = new Error('Assessment has no configured questions');
+    error.status = 409;
+    throw error;
+  }
+
+  const byId = new Map(questionList.map(question => [String(question.id), question]));
+  let correctCount = 0;
+
+  for (const response of responses) {
+    const question = byId.get(String(response?.questionId));
+    if (!question || typeof question.correctAnswer !== 'string') {
+      const error = new Error('A trusted server-side answer key is not configured for every question');
+      error.status = 409;
+      throw error;
+    }
+    if (normalizeAnswer(response.answer) === normalizeAnswer(question.correctAnswer)) {
+      correctCount += 1;
+    }
+  }
+
+  return Math.round((correctCount / questionList.length) * 100);
+}
+
+function normalizeAnswer(value) {
+  return String(value ?? '').trim().toLocaleLowerCase();
 }
 
 /**

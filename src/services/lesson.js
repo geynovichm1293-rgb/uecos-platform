@@ -10,7 +10,7 @@ export async function getLesson(lessonId, learnerId) {
   try {
     // Get lesson
     const lessonResult = await pool.query(
-      "SELECT * FROM lessons WHERE id = $1 AND status = 'published',"
+      "SELECT * FROM lessons WHERE id = $1 AND status = 'published'"
       [lessonId]
     );
     

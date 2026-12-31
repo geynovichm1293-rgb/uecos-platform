@@ -9,12 +9,18 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
   throw new Error('JWT_SECRET must be configured with at least 32 characters before the server can start.');
 }
 const JWT_EXPIRY = process.env.JWT_EXPIRY || '24h';
-const BCRYPT_ROUNDS = parseInt(process.env.BCRYPT_ROUNDS, 10) || 12;
+const BCRYPT_ROUNDS = Number.parseInt(process.env.BCRYPT_ROUNDS, 10) || 12;
+if (BCRYPT_ROUNDS < 10 || BCRYPT_ROUNDS > 14) {
+  throw new Error('BCRYPT_ROUNDS must be between 10 and 14.');
+}
 
 /**
  * Hash password with bcrypt.
  */
 export async function hashPassword(password) {
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    throw new Error('Password must be no more than 72 UTF-8 bytes when using bcrypt.');
+  }
   return bcryptjs.hash(password, BCRYPT_ROUNDS);
 }
 
@@ -22,6 +28,7 @@ export async function hashPassword(password) {
  * Compare password with hash.
  */
 export async function comparePassword(password, hash) {
+  if (Buffer.byteLength(password, 'utf8') > 72) return false;
   return bcryptjs.compare(password, hash);
 }
 

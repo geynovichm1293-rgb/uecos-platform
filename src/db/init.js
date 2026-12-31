@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import pg from 'pg';
 import { logger } from '../utils/logger.js';
 
@@ -7,10 +8,14 @@ let pool = null;
 
 export function getPool() {
   if (!pool) {
+    if (!process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL must be configured before accessing the database.');
+    }
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      max: parseInt(process.env.DATABASE_POOL_SIZE) || 10
+      max: Number.parseInt(process.env.DATABASE_POOL_SIZE, 10) || 10
     });
+    pool.on('error', (error) => logger.error('Unexpected idle PostgreSQL client error', { error: error.message }));
   }
   return pool;
 }
@@ -20,10 +25,13 @@ export async function initializeDatabase() {
   
   try {
     const client = await pool.connect();
-    const version = await client.query('SELECT version();');
-    logger.info('Database connection established');
-    logger.info('PostgreSQL version:', { version: version.rows[0].version });
-    client.release();
+    try {
+      const version = await client.query('SELECT version();');
+      logger.info('Database connection established');
+      logger.info('PostgreSQL version:', { version: version.rows[0].version });
+    } finally {
+      client.release();
+    }
     
     // Run migrations
     await runMigrations(pool);
@@ -216,6 +224,7 @@ async function createAssessmentsTable(pool) {
 export async function closeDatabase() {
   if (pool) {
     await pool.end();
+    pool = null;
     logger.info('Database connection closed');
   }
 }

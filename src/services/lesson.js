@@ -10,7 +10,7 @@ export async function getLesson(lessonId, learnerId) {
   try {
     // Get lesson
     const lessonResult = await pool.query(
-      'SELECT * FROM lessons WHERE id = $1',
+      "SELECT * FROM lessons WHERE id = $1 AND status = 'published',"
       [lessonId]
     );
     
@@ -33,7 +33,7 @@ export async function getLesson(lessonId, learnerId) {
     return {
       lesson,
       progress,
-      content: lesson.content ? JSON.parse(lesson.content) : null
+      content: typeof lesson.content === 'string' ? JSON.parse(lesson.content) : (lesson.content ?? null)
     };
   } catch (error) {
     logger.error('❌ Lesson fetch failed', { error: error.message });

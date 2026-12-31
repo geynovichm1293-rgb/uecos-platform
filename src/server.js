@@ -1,5 +1,5 @@
+import 'dotenv/config';
 import express from 'express';
-import dotenv from 'dotenv';
 import { initializeDatabase } from './db/init.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
@@ -9,8 +9,6 @@ import learnerRoutes from './routes/learner.js';
 import contentRoutes from './routes/content.js';
 import analyticsRoutes from './routes/analytics.js';
 
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -18,8 +16,9 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 // Security headers must run before routes so all responses receive them.
 app.use(securityHeaders);
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Bound request body parsing to reduce memory-exhaustion risk.
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Request logging
 app.use((req, res, next) => {
@@ -62,11 +61,28 @@ app.use(errorHandler);
     await initializeDatabase();
     logger.info('Database initialized successfully');
 
-    app.listen(PORT, () => {
-      logger.info(`🚀 UECOS Platform server running on port ${PORT}`);
-      logger.info(`📝 Environment: ${NODE_ENV}`);
-      logger.info(`🔗 Base URL: ${process.env.BASE_URL || `http://localhost:${PORT}`}`);
+    const server = app.listen(PORT, () => {
+      logger.info(`UECOS Platform server running on port ${PORT}`);
+      logger.info(`Environment: ${NODE_ENV}`);
+      logger.info(`Base URL: ${process.env.BASE_URL || `http://localhost:${PORT}`}`);
     });
+
+    const shutdown = async (signal) => {
+      logger.info(`Received ${signal}; shutting down gracefully`);
+      server.close(async () => {
+        try {
+          const { closeDatabase } = await import('./db/init.js');
+          await closeDatabase();
+          process.exit(0);
+        } catch (error) {
+          logger.error('Graceful shutdown failed', { error: error.message });
+          process.exit(1);
+        }
+      });
+    };
+
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
   } catch (error) {
     logger.error('Failed to start server:', error);
     process.exit(1);

@@ -8,17 +8,6 @@ export async function getNextRecommendation(learnerId, subjectId) {
   const pool = getPool();
   
   try {
-    // Get learner's current progress level
-    const progressResult = await pool.query(
-      `SELECT AVG(CAST(completion_percentage AS FLOAT)) as avg_completion
-       FROM progress p
-       JOIN lessons l ON p.lesson_id = l.id
-       WHERE p.learner_id = $1`,
-      [learnerId]
-    );
-    
-    const avgCompletion = progressResult.rows[0]?.avg_completion || 0;
-    
     // Recommend next uncompleted lesson
     const recommendationResult = await pool.query(
       `SELECT l.id, l.title, l.description, l.difficulty_level, t.name as topic_name

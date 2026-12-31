@@ -169,23 +169,9 @@ router.get('/progress', authenticate, asyncHandler(async (req, res) => {
  * Start diagnostic assessment
  */
 router.post('/assessment/diagnostic', authenticate, asyncHandler(async (req, res) => {
-  const { topicId } = req.body;
-  const learnerId = await getAuthenticatedLearnerId(req.user.id);
-  
-  logger.info('📋 Diagnostic assessment started', { learnerId, topicId });
-  
-  // Create sample diagnostic questions
-  const diagnosticQuestions = [
-    { id: 1, text: 'Sample diagnostic question 1', explanation: 'Learn more here' },
-    { id: 2, text: 'Sample diagnostic question 2', explanation: 'Learn more here' }
-  ];
-  
-  const assessment = await createDiagnosticAssessment(learnerId, topicId, diagnosticQuestions);
-  
-  res.status(201).json({
-    assessmentId: assessment.id,
-    questions: assessment.questions,
-    message: 'Answer these questions to determine your starting point'
+  res.status(501).json({
+    error: 'Diagnostic assessment generation is not configured yet',
+    message: 'The assessment question bank and trusted answer keys must be configured before assessments can be issued.'
   });
 }));
 

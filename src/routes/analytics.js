@@ -11,13 +11,10 @@ const router = express.Router();
  * Track user event
  */
 router.post('/event', authenticate, asyncHandler(async (req, res) => {
-  const { eventType, data } = req.body;
-  
-  logger.info('📊 Analytics event', { eventType });
-  
-  // TODO: Store event in analytics table for future analysis
-  
-  res.json({ status: 'recorded' });
+  res.status(501).json({
+    error: 'Analytics event storage is not configured yet',
+    message: 'No analytics event table or retention policy is currently configured.'
+  });
 }));
 
 /**

@@ -5,10 +5,11 @@ import { getPool } from '../db/init.js';
 import { getLearnerProfile } from '../services/auth.js';
 import { logger } from '../utils/logger.js';
 import { generateLearningPath, getLearningPath } from '../services/learningPath.js';
-import { getLesson, completeLesson, generateFeedback, updateProgress } from '../services/lesson.js';
+import { getLesson, completeLesson } from '../services/lesson.js';
 import { getLearnerProgress, getSkillProgress } from '../services/progress.js';
 import { getNextRecommendation } from '../services/recommendation.js';
-import { createDiagnosticAssessment, submitAssessment, getAssessment } from '../services/assessment.js';
+import { getNextRecommendation } from '../services/recommendation.js';
+import { createDiagnosticAssessment, submitAssessment } from '../services/assessment.js';
 
 const router = express.Router();
 
@@ -107,27 +108,11 @@ router.get('/lesson/:lessonId', authenticate, asyncHandler(async (req, res) => {
  * Submit lesson answer and get feedback
  */
 router.post('/lesson/:lessonId/answer', authenticate, asyncHandler(async (req, res) => {
-  const { lessonId } = req.params;
-  const { answer } = req.body;
-  const learnerId = await getAuthenticatedLearnerId(req.user.id);
-  
-  logger.info('✏️ Answer submission', { lessonId, learnerId });
-  
-  // Generate feedback
-  const feedback = await generateFeedback(
-    { explanation: 'See explanation above' },
-    answer,
-    correctAnswer
-  );
-  
-  // Update progress
-  const completion = feedback.isCorrect ? 100 : 50;
-  await updateProgress(lessonId, learnerId, 'in_progress', completion);
-  
-  res.json({
-    feedback,
-    progress: completion,
-    nextAction: feedback.isCorrect ? 'Continue to next question' : 'Try again or review the concept'
+  // The current lesson schema does not define a trusted answer-key format.
+  // Never grade against an answer supplied by the client.
+  res.status(501).json({
+    error: 'Answer grading is not configured yet',
+    message: 'A server-managed question and answer-key schema is required before answers can be graded safely.'
   });
 }));
 
@@ -143,7 +128,15 @@ router.post('/lesson/:lessonId/complete', authenticate, asyncHandler(async (req,
   
   await completeLesson(lessonId, learnerId);
   
-  const nextLesson = null;
+  const pool = getPool();
+  const pathResult = await pool.query(
+    `SELECT subject_id FROM learning_paths
+     WHERE learner_id = $1 AND status = 'active'
+     ORDER BY updated_at DESC, id DESC LIMIT 1`,
+    [learnerId]
+  );
+  const subjectId = pathResult.rows[0]?.subject_id;
+  const nextLesson = subjectId ? await getNextRecommendation(learnerId, subjectId) : null;
   
   res.json({
     status: 'completed',

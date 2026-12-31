@@ -1,6 +1,7 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate } from '../middleware/auth.js';
+import { validate } from '../middleware/validation.js';
 import { getPool } from '../db/init.js';
 import { getLearnerProfile } from '../services/auth.js';
 import { logger } from '../utils/logger.js';
@@ -51,7 +52,7 @@ router.get('/dashboard', authenticate, asyncHandler(async (req, res) => {
  * POST /api/learner/goal
  * Set or update learner goal and generate learning path
  */
-router.post('/goal', authenticate, asyncHandler(async (req, res) => {
+router.post('/goal', authenticate, validate('goal'), asyncHandler(async (req, res) => {
   const { subjectId, goalDescription } = req.body;
   const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
@@ -126,6 +127,7 @@ router.post('/lesson/:lessonId/complete', authenticate, asyncHandler(async (req,
   
   logger.info('✅ Lesson completion', { lessonId, learnerId });
   
+  await getLesson(lessonId, learnerId);
   await completeLesson(lessonId, learnerId);
   
   const pool = getPool();

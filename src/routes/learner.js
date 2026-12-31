@@ -125,7 +125,7 @@ router.post('/lesson/:lessonId/answer', authenticate, asyncHandler(async (req, r
   await updateProgress(lessonId, learnerId, 'in_progress', completion);
   
   // Get next recommendation
-  const pool = require('../db/init.js').getPool();
+  const pool = getPool();
   const pathResult = await pool.query(
     'SELECT subject_id FROM learning_paths WHERE id IN (SELECT path_id FROM progress WHERE lesson_id = $1 LIMIT 1) LIMIT 1',
     [lessonId]
@@ -151,7 +151,7 @@ router.post('/lesson/:lessonId/complete', authenticate, asyncHandler(async (req,
   await completeLesson(lessonId, learnerId);
   
   // Get next recommendation
-  const pool = require('../db/init.js').getPool();
+  const pool = getPool();
   const pathResult = await pool.query(
     `SELECT lp.subject_id FROM learning_paths lp
      JOIN progress p ON true

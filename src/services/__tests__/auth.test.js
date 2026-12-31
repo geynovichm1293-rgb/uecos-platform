@@ -37,3 +37,9 @@ test.describe('Authentication Service', () => {
     assert.strictEqual(payload, null, 'Invalid token should return null');
   });
 });
+
+test.it('rejects passwords that exceed bcrypt UTF-8 input limits', async () => {
+  await assert.rejects(hashPassword('é'.repeat(37)), /72 UTF-8 bytes/);
+  const hash = await hashPassword('SafePassword123!');
+  assert.equal(await comparePassword('é'.repeat(37), hash), false);
+});

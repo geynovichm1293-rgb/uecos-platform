@@ -70,7 +70,7 @@ router.post('/logout', authenticate, asyncHandler(async (req, res) => {
   
   res.json({
     status: 'success',
-    message: 'Logged out successfully'
+    message: 'Discard the token on the client. Server-side token revocation is not enabled.'
   });
 }));
 

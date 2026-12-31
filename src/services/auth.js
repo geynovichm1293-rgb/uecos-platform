@@ -77,6 +77,51 @@ export async function registerUser(email, password, role = 'learner') {
 }
 
 /**
+ * Register a learner and profile atomically so a profile failure cannot leave
+ * behind an unusable account.
+ */
+export async function registerLearner(email, password, firstName, lastName, age, gradeLevel) {
+  const pool = getPool();
+  const client = await pool.connect();
+
+  try {
+    const passwordHash = await hashPassword(password);
+    await client.query('BEGIN');
+
+    const userResult = await client.query(
+      `INSERT INTO users (email, password_hash, role, status)
+       VALUES ($1, $2, 'learner', 'active')
+       RETURNING id, email, role`,
+      [email, passwordHash]
+    );
+    const user = userResult.rows[0];
+
+    const learnerResult = await client.query(
+      `INSERT INTO learners
+       (user_id, first_name, last_name, age, grade_level, learning_preferences, accessibility_settings)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [user.id, firstName || null, lastName || null, age ?? null, gradeLevel || null, '{}', '{}']
+    );
+
+    await client.query('COMMIT');
+    logger.info('Learner registration completed', { userId: user.id });
+    return { user, learnerProfile: learnerResult.rows[0] };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (error.code === '23505') {
+      const conflict = new Error('User with this email already exists');
+      conflict.status = 409;
+      throw conflict;
+    }
+    logger.error('Learner registration failed', { error: error.message });
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Authenticate an active user and return a JWT.
  */
 export async function authenticateUser(email, password) {

@@ -5,7 +5,8 @@ const LOG_LEVELS = {
   error: 3
 };
 
-const currentLevel = LOG_LEVELS[process.env.LOG_LEVEL || 'info'];
+const requestedLevel = (process.env.LOG_LEVEL || 'info').toLowerCase();
+const currentLevel = LOG_LEVELS[requestedLevel] ?? LOG_LEVELS.info;
 const logFormat = process.env.LOG_FORMAT || 'json';
 
 function formatMessage(level, message, data = null) {

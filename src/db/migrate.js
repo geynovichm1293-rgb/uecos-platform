@@ -3,6 +3,7 @@
 /**
  * Database migration runner
  */
+import 'dotenv/config';
 
 import { initializeDatabase } from './init.js';
 import { logger } from '../utils/logger.js';

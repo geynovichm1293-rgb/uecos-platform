@@ -26,7 +26,7 @@ export async function getNextRecommendation(learnerId, subjectId) {
        JOIN skills s ON l.skill_id = s.id
        JOIN topics t ON s.topic_id = t.id
        LEFT JOIN progress p ON l.id = p.lesson_id AND p.learner_id = $1
-       WHERE t.subject_id = $2 AND (p.id IS NULL OR p.status != 'completed')
+       WHERE t.subject_id = $2 AND l.status = 'published' AND (p.id IS NULL OR p.status != 'completed')
        ORDER BY t.id, s.difficulty_level
        LIMIT 1`,
       [learnerId, subjectId]

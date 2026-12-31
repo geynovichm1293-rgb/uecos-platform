@@ -1,6 +1,8 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate } from '../middleware/auth.js';
+import { getPool } from '../db/init.js';
+import { getLearnerProfile } from '../services/auth.js';
 import { logger } from '../utils/logger.js';
 import { generateLearningPath, getLearningPath } from '../services/learningPath.js';
 import { getLesson, completeLesson, generateFeedback, updateProgress } from '../services/lesson.js';
@@ -10,18 +12,27 @@ import { createDiagnosticAssessment, submitAssessment, getAssessment } from '../
 
 const router = express.Router();
 
+async function getAuthenticatedLearnerId(userId) {
+  const learner = await getLearnerProfile(userId);
+  if (!learner) {
+    const error = new Error('Learner profile not found');
+    error.status = 404;
+    throw error;
+  }
+  return learner.id;
+}
+
 /**
  * GET /api/learner/dashboard
  * Get learner dashboard data
  */
 router.get('/dashboard', authenticate, asyncHandler(async (req, res) => {
-  const { learner_id } = req.query;
-  const learnerId = learner_id || req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('📊 Dashboard load', { learnerId });
   
   // Get active learning paths
-  const pool = require('../db/init.js').getPool();
+  const pool = getPool();
   const pathsResult = await pool.query(
     'SELECT id, subject_id, goal, status FROM learning_paths WHERE learner_id = $1 AND status = $2 LIMIT 5',
     [learnerId, 'active']
@@ -41,7 +52,7 @@ router.get('/dashboard', authenticate, asyncHandler(async (req, res) => {
  */
 router.post('/goal', authenticate, asyncHandler(async (req, res) => {
   const { subjectId, goalDescription } = req.body;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('🎯 Goal selection', { learnerId, subjectId, goalDescription });
   
@@ -213,7 +224,8 @@ router.post('/assessment/:assessmentId/submit', authenticate, asyncHandler(async
   
   logger.info('📋 Diagnostic assessment submitted', { learnerId, assessmentId });
   
-  const assessment = await submitAssessment(assessmentId, responses);
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
+  const assessment = await submitAssessment(assessmentId, learnerId, responses);
   
   res.json({
     assessmentId: assessment.id,

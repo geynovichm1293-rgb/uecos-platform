@@ -78,7 +78,7 @@ export async function getLearningPath(pathId, learnerId) {
               COUNT(CASE WHEN p.status = 'completed' THEN 1 END) as completed_lessons
        FROM topics t
        LEFT JOIN skills s ON t.id = s.topic_id
-       LEFT JOIN lessons l ON s.id = l.skill_id
+       LEFT JOIN lessons l ON s.id = l.skill_id AND l.status = 'published'
        LEFT JOIN progress p ON l.id = p.lesson_id AND p.learner_id = $1
        WHERE t.subject_id = $2
        GROUP BY t.id, t.name, t.description
@@ -93,7 +93,7 @@ export async function getLearningPath(pathId, learnerId) {
        JOIN skills s ON l.skill_id = s.id
        JOIN topics t ON s.topic_id = t.id
        LEFT JOIN progress p ON l.id = p.lesson_id AND p.learner_id = $1
-       WHERE t.subject_id = $2 AND (p.id IS NULL OR p.status != 'completed')
+       WHERE t.subject_id = $2 AND l.status = 'published' AND (p.id IS NULL OR p.status != 'completed')
        ORDER BY t.id, s.difficulty_level
        LIMIT 1`,
       [learnerId, path.subject_id]

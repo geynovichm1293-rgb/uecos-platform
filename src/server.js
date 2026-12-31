@@ -10,6 +10,7 @@ import contentRoutes from './routes/content.js';
 import analyticsRoutes from './routes/analytics.js';
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 

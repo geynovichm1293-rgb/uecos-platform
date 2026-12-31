@@ -122,7 +122,7 @@ npm run dev              # Run with file watching
 npm test                 # Run all tests
 npm run test:watch      # Watch mode
 npm run test:security   # Security tests
-npm run test:accessibility # Accessibility tests
+npm run test:accessibility # Checks whether a frontend accessibility audit can run
 
 # Database
 npm run migrate         # Run migrations
@@ -130,7 +130,7 @@ npm run migrate:rollback # Rollback last migration
 npm run seed            # Seed development data
 
 # Production
-npm run build           # Build for production
+npm run build           # Validate JavaScript syntax (no frontend bundle is configured)
 npm start               # Start production server
 ```
 

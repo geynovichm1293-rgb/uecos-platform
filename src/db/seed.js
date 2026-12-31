@@ -3,6 +3,7 @@
 /**
  * Seed database with initial data for development/testing
  */
+import 'dotenv/config';
 
 import { getPool } from './init.js';
 import { logger } from '../utils/logger.js';

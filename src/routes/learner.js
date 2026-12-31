@@ -73,7 +73,7 @@ router.post('/goal', authenticate, asyncHandler(async (req, res) => {
  */
 router.get('/path/:pathId', authenticate, asyncHandler(async (req, res) => {
   const { pathId } = req.params;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('📋 Path view', { pathId, learnerId });
   
@@ -93,7 +93,7 @@ router.get('/path/:pathId', authenticate, asyncHandler(async (req, res) => {
  */
 router.get('/lesson/:lessonId', authenticate, asyncHandler(async (req, res) => {
   const { lessonId } = req.params;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('📖 Lesson view', { lessonId, learnerId });
   
@@ -108,8 +108,8 @@ router.get('/lesson/:lessonId', authenticate, asyncHandler(async (req, res) => {
  */
 router.post('/lesson/:lessonId/answer', authenticate, asyncHandler(async (req, res) => {
   const { lessonId } = req.params;
-  const { questionId, answer, correctAnswer } = req.body;
-  const learnerId = req.user.id;
+  const { answer } = req.body;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('✏️ Answer submission', { lessonId, learnerId });
   
@@ -124,13 +124,6 @@ router.post('/lesson/:lessonId/answer', authenticate, asyncHandler(async (req, r
   const completion = feedback.isCorrect ? 100 : 50;
   await updateProgress(lessonId, learnerId, 'in_progress', completion);
   
-  // Get next recommendation
-  const pool = getPool();
-  const pathResult = await pool.query(
-    'SELECT subject_id FROM learning_paths WHERE id IN (SELECT path_id FROM progress WHERE lesson_id = $1 LIMIT 1) LIMIT 1',
-    [lessonId]
-  );
-  
   res.json({
     feedback,
     progress: completion,
@@ -144,23 +137,13 @@ router.post('/lesson/:lessonId/answer', authenticate, asyncHandler(async (req, r
  */
 router.post('/lesson/:lessonId/complete', authenticate, asyncHandler(async (req, res) => {
   const { lessonId } = req.params;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('✅ Lesson completion', { lessonId, learnerId });
   
   await completeLesson(lessonId, learnerId);
   
-  // Get next recommendation
-  const pool = getPool();
-  const pathResult = await pool.query(
-    `SELECT lp.subject_id FROM learning_paths lp
-     JOIN progress p ON true
-     WHERE p.lesson_id = $1 LIMIT 1`,
-    [lessonId]
-  );
-  
-  const subjectId = pathResult.rows[0]?.subject_id;
-  const nextLesson = subjectId ? await getNextRecommendation(learnerId, subjectId) : null;
+  const nextLesson = null;
   
   res.json({
     status: 'completed',
@@ -175,7 +158,7 @@ router.post('/lesson/:lessonId/complete', authenticate, asyncHandler(async (req,
  */
 router.get('/progress', authenticate, asyncHandler(async (req, res) => {
   const { subjectId } = req.query;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('📈 Progress fetch', { learnerId });
   
@@ -194,7 +177,7 @@ router.get('/progress', authenticate, asyncHandler(async (req, res) => {
  */
 router.post('/assessment/diagnostic', authenticate, asyncHandler(async (req, res) => {
   const { topicId } = req.body;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('📋 Diagnostic assessment started', { learnerId, topicId });
   
@@ -220,11 +203,10 @@ router.post('/assessment/diagnostic', authenticate, asyncHandler(async (req, res
 router.post('/assessment/:assessmentId/submit', authenticate, asyncHandler(async (req, res) => {
   const { assessmentId } = req.params;
   const { responses } = req.body;
-  const learnerId = req.user.id;
+  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   
   logger.info('📋 Diagnostic assessment submitted', { learnerId, assessmentId });
   
-  const learnerId = await getAuthenticatedLearnerId(req.user.id);
   const assessment = await submitAssessment(assessmentId, learnerId, responses);
   
   res.json({

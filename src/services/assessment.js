@@ -90,7 +90,7 @@ export async function getAssessment(assessmentId) {
 /**
  * Calculate score from responses
  */
-function calculateScore(questions, responses) {
+export function calculateScore(questions, responses) {
   const questionList = Array.isArray(questions) ? questions : [];
   if (questionList.length === 0) {
     const error = new Error('Assessment has no configured questions');
@@ -98,16 +98,24 @@ function calculateScore(questions, responses) {
     throw error;
   }
 
+  if (responses.length !== questionList.length) {
+    const error = new Error('A response is required for every assessment question');
+    error.status = 400;
+    throw error;
+  }
+
   const byId = new Map(questionList.map(question => [String(question.id), question]));
+  const answered = new Set();
   let correctCount = 0;
 
   for (const response of responses) {
     const question = byId.get(String(response?.questionId));
-    if (!question || typeof question.correctAnswer !== 'string') {
+    if (!question || answered.has(String(response?.questionId)) || typeof question.correctAnswer !== 'string') {
       const error = new Error('A trusted server-side answer key is not configured for every question');
       error.status = 409;
       throw error;
     }
+    answered.add(String(response.questionId));
     if (normalizeAnswer(response.answer) === normalizeAnswer(question.correctAnswer)) {
       correctCount += 1;
     }

@@ -9,8 +9,7 @@ import { generateLearningPath, getLearningPath } from '../services/learningPath.
 import { getLesson, completeLesson } from '../services/lesson.js';
 import { getLearnerProgress, getSkillProgress } from '../services/progress.js';
 import { getNextRecommendation } from '../services/recommendation.js';
-import { getNextRecommendation } from '../services/recommendation.js';
-import { createDiagnosticAssessment, submitAssessment } from '../services/assessment.js';
+import { submitAssessment } from '../services/assessment.js';
 
 const router = express.Router();
 

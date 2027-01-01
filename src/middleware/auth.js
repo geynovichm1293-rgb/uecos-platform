@@ -40,8 +40,9 @@ export async function authenticate(req, res, next) {
     
     next();
   } catch (error) {
-    logger.warn('🚫 Authentication failed', { error: error.message });
-    res.status(error.status || 401).json({ error: 'Authentication failed' });
+    logger.warn('Authentication middleware failed', { error: error.message, status: error.status });
+    const status = error.status || 500;
+    res.status(status).json({ error: status === 401 ? 'Authentication failed' : 'Authentication could not be completed' });
   }
 }
 

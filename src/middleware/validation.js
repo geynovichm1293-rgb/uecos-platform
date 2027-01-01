@@ -14,6 +14,29 @@ const schemas = {
     email: Joi.string().trim().lowercase().email().max(255).required(),
     password: Joi.string().max(128).required()
   }),
+  subject: Joi.object({
+    name: Joi.string().trim().min(1).max(255).required(),
+    description: Joi.string().max(2000).allow('').optional(),
+    ageRangeMin: Joi.number().integer().min(0).max(120).optional(),
+    ageRangeMax: Joi.number().integer().min(0).max(120).optional()
+  }),
+  topic: Joi.object({
+    subjectId: Joi.number().integer().positive().required(),
+    name: Joi.string().trim().min(1).max(255).required(),
+    description: Joi.string().max(2000).allow('').optional()
+  }),
+  lesson: Joi.object({
+    skillId: Joi.number().integer().positive().required(),
+    title: Joi.string().trim().min(1).max(255).required(),
+    description: Joi.string().max(2000).allow('').optional(),
+    content: Joi.alternatives().try(Joi.object(), Joi.array()).required(),
+    durationMinutes: Joi.number().integer().min(1).max(1440).optional()
+  }),
+  lessonUpdate: Joi.object({
+    title: Joi.string().trim().min(1).max(255).optional(),
+    description: Joi.string().max(2000).allow('').optional(),
+    content: Joi.alternatives().try(Joi.object(), Joi.array()).optional()
+  }).min(1),
   goal: Joi.object({
     subjectId: Joi.number().integer().required(),
     goalDescription: Joi.string().max(500).required()

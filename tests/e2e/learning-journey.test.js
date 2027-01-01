@@ -80,13 +80,10 @@ test.describe('E2E: Complete Learning Journey', () => {
     ownProgress = response.data;
   });
   
-  test.it('Step 6: User cannot access other user\'s data', async () => {
-    try {
-      await client.get('/api/learner/progress?learner_id=99999');
-      assert.fail('Should not allow access to other user data');
-    } catch (error) {
-      assert.strictEqual(error.response.status, 403, 'Should return 403 Forbidden');
-    }
+  test.it('Step 6: Caller-supplied learner IDs cannot change data scope', async () => {
+    const response = await client.get('/api/learner/progress?learner_id=99999');
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.data, ownProgress, 'The API must return only the authenticated learner data');
   });
   
   test.it('Step 7: Logout clears token', async () => {

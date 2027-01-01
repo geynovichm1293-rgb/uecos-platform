@@ -48,6 +48,31 @@ jobs:
           JWT_SECRET: test-only-secret-for-ci-at-least-32-characters
           NODE_ENV: test
         run: npm test
+      - name: Seed end-to-end test data
+        env:
+          DATABASE_URL: postgresql://uecos_user:uecos_test_password@localhost:5432/uecos_test
+          JWT_SECRET: test-only-secret-for-ci-at-least-32-characters
+          NODE_ENV: test
+        run: npm run seed
+      - name: Start API for end-to-end tests
+        env:
+          DATABASE_URL: postgresql://uecos_user:uecos_test_password@localhost:5432/uecos_test
+          JWT_SECRET: test-only-secret-for-ci-at-least-32-characters
+          NODE_ENV: test
+          PORT: 3000
+        run: |
+          npm start > /tmp/uecos-api.log 2>&1 &
+          echo $! > /tmp/uecos-api.pid
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/health; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/uecos-api.log
+          exit 1
+      - name: Run end-to-end tests
+        env:
+          API_BASE: http://127.0.0.1:3000
+        run: npm run test:e2e
 
   docker-build:
     runs-on: ubuntu-latest

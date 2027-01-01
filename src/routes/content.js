@@ -35,8 +35,11 @@ router.get('/subjects', asyncHandler(async (req, res) => {
 router.get('/search', asyncHandler(async (req, res) => {
   const { q, type = 'all' } = req.query;
   
-  if (!q || q.length < 2) {
-    return res.status(400).json({ error: 'Search query must be at least 2 characters' });
+  if (typeof q !== 'string' || q.trim().length < 2 || q.length > 100) {
+    return res.status(400).json({ error: 'Search query must be between 2 and 100 characters' });
+  }
+  if (!['all', 'subject', 'topic', 'lesson'].includes(type)) {
+    return res.status(400).json({ error: 'Unsupported content search type' });
   }
   
   logger.info('🔎 Content search', { query: q, type });

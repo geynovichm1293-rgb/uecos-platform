@@ -66,7 +66,9 @@ export async function getLearningPath(pathId, learnerId) {
     );
     
     if (pathResult.rows.length === 0) {
-      throw new Error('Learning path not found');
+      const error = new Error('Learning path not found');
+      error.status = 404;
+      throw error;
     }
     
     const path = pathResult.rows[0];

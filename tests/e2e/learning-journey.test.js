@@ -19,6 +19,7 @@ let testUser = {
 
 let authToken = null;
 let userId = null;
+let ownProgress = null;
 
 const test = await import('node:test');
 
@@ -76,6 +77,7 @@ test.describe('E2E: Complete Learning Journey', () => {
     
     assert.strictEqual(response.status, 200, 'Progress endpoint should return 200');
     assert.ok(response.data.overall, 'Should return progress data');
+    ownProgress = response.data;
   });
   
   test.it('Step 6: User cannot access other user\'s data', async () => {

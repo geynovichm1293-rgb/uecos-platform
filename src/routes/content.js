@@ -3,6 +3,7 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { logger } from '../utils/logger.js';
 import { getPool } from '../db/init.js';
+import { validate } from '../middleware/validation.js';
 
 const router = express.Router();
 
@@ -76,7 +77,7 @@ router.get('/search', asyncHandler(async (req, res) => {
  * POST /api/content/admin/subject (admin only)
  * Create new subject
  */
-router.post('/admin/subject', authenticate, authorize('administrator'), asyncHandler(async (req, res) => {
+router.post('/admin/subject', authenticate, authorize('administrator'), validate('subject'), asyncHandler(async (req, res) => {
   const { name, description, ageRangeMin, ageRangeMax } = req.body;
   
   logger.info('✏️ Subject creation (admin)', { name });
@@ -96,7 +97,7 @@ router.post('/admin/subject', authenticate, authorize('administrator'), asyncHan
  * POST /api/content/admin/topic (admin only)
  * Create new topic
  */
-router.post('/admin/topic', authenticate, authorize('administrator'), asyncHandler(async (req, res) => {
+router.post('/admin/topic', authenticate, authorize('administrator'), validate('topic'), asyncHandler(async (req, res) => {
   const { subjectId, name, description } = req.body;
   
   logger.info('✏️ Topic creation (admin)', { subjectId, name });
@@ -116,7 +117,7 @@ router.post('/admin/topic', authenticate, authorize('administrator'), asyncHandl
  * POST /api/content/admin/lesson (admin only)
  * Create new lesson
  */
-router.post('/admin/lesson', authenticate, authorize('administrator'), asyncHandler(async (req, res) => {
+router.post('/admin/lesson', authenticate, authorize('administrator'), validate('lesson'), asyncHandler(async (req, res) => {
   const { skillId, title, description, content, durationMinutes } = req.body;
   
   logger.info('✏️ Lesson creation (admin)', { skillId, title });
@@ -136,7 +137,7 @@ router.post('/admin/lesson', authenticate, authorize('administrator'), asyncHand
  * PATCH /api/content/admin/lesson/:lessonId (admin only)
  * Update lesson
  */
-router.patch('/admin/lesson/:lessonId', authenticate, authorize('administrator'), asyncHandler(async (req, res) => {
+router.patch('/admin/lesson/:lessonId', authenticate, authorize('administrator'), validate('lessonUpdate'), asyncHandler(async (req, res) => {
   const { lessonId } = req.params;
   const { title, description, content } = req.body;
   
@@ -144,7 +145,7 @@ router.patch('/admin/lesson/:lessonId', authenticate, authorize('administrator')
   
   const pool = getPool();
   const result = await pool.query(
-    `UPDATE lessons SET title = $1, description = $2, content = $3, updated_at = CURRENT_TIMESTAMP
+    `UPDATE lessons SET title = COALESCE($1, title), description = COALESCE($2, description), content = COALESCE($3, content), updated_at = CURRENT_TIMESTAMP
      WHERE id = $4
      RETURNING *`,
     [title, description, JSON.stringify(content), lessonId]

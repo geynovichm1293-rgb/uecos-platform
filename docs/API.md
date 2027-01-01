@@ -1,322 +1,123 @@
-/**
- * API Documentation
- * UECOS Platform - Version 0.1.0
- */
+# UECOS Platform API Reference
 
-# Authentication Endpoints
+Version 0.1.0. All routes are served from the API base URL (default http://localhost:3000). Protected routes require Authorization: Bearer <token>.
 
-## POST /api/auth/register
-Create new user account and learner profile
+## Service
 
-**Request:**
-```json
+### GET /health
+Returns API process status and version. It does not test provider connectivity, analytics storage, or database readiness after startup.
+
+## Authentication
+
+### POST /api/auth/register
+Creates a learner account and learner profile atomically.
+
+Request:
+~~~json
 {
   "email": "learner@example.com",
-  "password": "SecurePassword123!",
-  "firstName": "John",
-  "lastName": "Doe",
+  "password": "A-long-password-123",
+  "firstName": "Alex",
+  "lastName": "Learner",
   "age": 15,
   "gradeLevel": "10"
 }
-```
+~~~
 
-**Response:** 201 Created
-```json
-{
-  "user": {
-    "id": 1,
-    "email": "learner@example.com",
-    "role": "learner"
-  },
-  "learner": {
-    "id": 1,
-    "user_id": 1,
-    "first_name": "John",
-    "last_name": "Doe",
-    "age": 15,
-    "grade_level": "10"
-  }
-}
-```
+Password validation requires at least 12 characters. Bcrypt input is additionally limited to 72 UTF-8 bytes. Email is normalized to lowercase. Successful response: 201 with user and learner.
 
-## POST /api/auth/login
-Authenticate user and return JWT token
+### POST /api/auth/login
+Authenticates an active user and returns a JWT. Inactive accounts are rejected.
 
-**Request:**
-```json
-{
-  "email": "learner@example.com",
-  "password": "SecurePassword123!"
-}
-```
+### POST /api/auth/logout
+Requires a valid JWT. Returns client-side logout guidance. **The server does not revoke or blacklist issued tokens yet.** The client must discard its token.
 
-**Response:** 200 OK
-```json
-{
-  "user": {
-    "id": 1,
-    "email": "learner@example.com",
-    "role": "learner"
-  },
-  "learner": {...},
-  "token": "<JWT_TOKEN>"
-}
-```
+### GET /api/auth/me
+Returns the authenticated user and learner profile.
 
-## POST /api/auth/logout
-Invalidate session
+## Content discovery
 
-**Headers:** `Authorization: Bearer <token>`
+### GET /api/content/subjects
+Lists published subjects.
 
-**Response:** 200 OK
+### GET /api/content/search?q=<term>&type=<type>
+Searches published subjects, topics, and/or lessons. Query length must be 2–100 characters. type must be all, subject, topic, or lesson.
 
-## GET /api/auth/me
-Get current authenticated user
+## Learner
 
-**Headers:** `Authorization: Bearer <token>`
+### GET /api/learner/dashboard
+Returns active paths belonging to the authenticated learner.
 
-**Response:** 200 OK
-```json
-{
-  "user": {...},
-  "learner": {...}
-}
-```
+### POST /api/learner/goal
+Creates a learning path for the authenticated learner.
 
-# Learner Endpoints
+Request:
+~~~json
+{ "subjectId": 1, "goalDescription": "Learn fractions" }
+~~~
 
-## POST /api/learner/goal
-Set learning goal and generate personalized path
+### GET /api/learner/path/:pathId
+Returns a path only when it belongs to the authenticated learner. Recommendations and lesson counts exclude unpublished lessons.
 
-**Headers:** `Authorization: Bearer <token>`
+### GET /api/learner/lesson/:lessonId
+Returns published lesson content and the authenticated learner's progress. PostgreSQL JSONB content is returned as JSON.
 
-**Request:**
-```json
-{
-  "subjectId": 1,
-  "goalDescription": "Learn fractions"
-}
-```
+### POST /api/learner/lesson/:lessonId/complete
+Marks a published lesson complete for the authenticated learner and may return the next published recommendation.
 
-**Response:** 201 Created
-```json
-{
-  "path": {
-    "id": 1,
-    "learner_id": 1,
-    "subject_id": 1,
-    "goal": "Learn fractions",
-    "status": "active"
-  },
-  "topics": [...],
-  "startingLevel": "INTRODUCED"
-}
-```
+### GET /api/learner/progress?subjectId=<id>
+Returns the authenticated learner's progress. A caller-supplied learner_id parameter is not used to change data scope.
 
-## GET /api/learner/path/:pathId
-Get learning path with progress
+### POST /api/learner/lesson/:lessonId/answer
+**501 Not Implemented**
 
-**Headers:** `Authorization: Bearer <token>`
+Answer grading is disabled until the lesson content format defines server-managed questions and correct answers. The API will not accept a client-supplied correctAnswer as a grading authority.
 
-**Response:** 200 OK
-```json
-{
-  "path": {...},
-  "topics": [
-    {
-      "id": 1,
-      "name": "Fraction Basics",
-      "lesson_count": 5,
-      "completed_lessons": 2
-    }
-  ],
-  "nextLesson": {
-    "id": 7,
-    "title": "Adding Fractions",
-    "description": "Learn how to add fractions with common denominators"
-  }
-}
-```
+### POST /api/learner/assessment/diagnostic
+**501 Not Implemented**
 
-## GET /api/learner/lesson/:lessonId
-Get lesson content
+A real question bank and server-managed answer keys have not been configured.
 
-**Headers:** `Authorization: Bearer <token>`
+### POST /api/learner/assessment/:assessmentId/submit
+Submits responses only for an in-progress assessment owned by the authenticated learner. Scoring is derived from trusted correctAnswer fields stored with the assessment questions; client-supplied isCorrect flags are ignored. Missing answer keys, incomplete answers, and duplicate question responses are rejected.
 
-**Response:** 200 OK
-```json
-{
-  "lesson": {
-    "id": 7,
-    "title": "Adding Fractions",
-    "description": "...",
-    "content": {...}
-  },
-  "progress": {
-    "status": "in_progress",
-    "completion_percentage": 50,
-    "attempts": 1
-  },
-  "content": [...]
-}
-```
+## Administrator content management
 
-## POST /api/learner/lesson/:lessonId/answer
-Submit answer to lesson question
+The following routes require an administrator JWT and validated request bodies:
+- POST /api/content/admin/subject
+- POST /api/content/admin/topic
+- POST /api/content/admin/lesson
+- PATCH /api/content/admin/lesson/:lessonId
+- POST /api/content/admin/publish/:lessonId
 
-**Headers:** `Authorization: Bearer <token>`
+## Analytics
 
-**Request:**
-```json
-{
-  "questionId": 1,
-  "answer": "1/2",
-  "correctAnswer": "1/2"
-}
-```
+### POST /api/analytics/event
+**501 Not Implemented**
 
-**Response:** 200 OK
-```json
-{
-  "feedback": {
-    "isCorrect": true,
-    "message": "🎉 Great job! That's correct.",
-    "explanation": "..."
-  },
-  "progress": 100
-}
-```
+Event persistence is not configured. No analytics event table or retention policy currently exists.
 
-## POST /api/learner/lesson/:lessonId/complete
-Mark lesson as completed
+### GET /api/analytics/learner/:learnerId
+Requires an administrator JWT.
 
-**Headers:** `Authorization: Bearer <token>`
+## Error responses
 
-**Response:** 200 OK
-```json
-{
-  "status": "completed",
-  "nextLesson": {
-    "id": 8,
-    "title": "Subtracting Fractions"
-  },
-  "message": "Great work! Next: Subtracting Fractions"
-}
-```
+Responses include an error message and HTTP status. Development mode may include a stack trace; production mode hides internal details for server errors.
 
-## GET /api/learner/progress
-Get learner's overall progress
+Common statuses:
+- 200 success
+- 201 created
+- 400 invalid input
+- 401 missing or invalid authentication
+- 403 insufficient role permissions
+- 404 resource not found or not owned by the learner
+- 409 conflict or invalid resource state
+- 501 capability intentionally not implemented
+- 500 unexpected server failure
 
-**Headers:** `Authorization: Bearer <token>`
+## Security notes
 
-**Query Params:** `subjectId` (optional)
-
-**Response:** 200 OK
-```json
-{
-  "overall": {
-    "totalLessons": 50,
-    "completedLessons": 15,
-    "completionPercentage": 30,
-    "totalSkills": 10,
-    "masteredSkills": 2,
-    "averageCompletion": 45,
-    "lastActivity": "2026-09-15T10:30:00Z"
-  },
-  "bySkill": [...]
-}
-```
-
-# Content Endpoints
-
-## GET /api/content/subjects
-List all published subjects
-
-**Response:** 200 OK
-```json
-{
-  "subjects": [
-    {
-      "id": 1,
-      "name": "Mathematics",
-      "description": "...",
-      "icon": "math-icon",
-      "age_range_min": 4,
-      "age_range_max": 88
-    }
-  ]
-}
-```
-
-## GET /api/content/search
-Search content
-
-**Query Params:**
-- `q` (required): Search query (min 2 chars)
-- `type` (optional): 'all' | 'subject' | 'topic' | 'lesson'
-
-**Response:** 200 OK
-```json
-{
-  "subjects": [...],
-  "topics": [...],
-  "lessons": [...]
-}
-```
-
-## POST /api/content/admin/subject (ADMIN ONLY)
-Create new subject
-
-**Headers:** `Authorization: Bearer <admin-token>`
-
-## POST /api/content/admin/topic (ADMIN ONLY)
-Create new topic
-
-## POST /api/content/admin/lesson (ADMIN ONLY)
-Create new lesson
-
-## PATCH /api/content/admin/lesson/:lessonId (ADMIN ONLY)
-Update lesson content
-
-## POST /api/content/admin/publish/:lessonId (ADMIN ONLY)
-Publish lesson
-
-# Analytics Endpoints
-
-## POST /api/analytics/event
-Track user event
-
-**Request:**
-```json
-{
-  "eventType": "lesson_started",
-  "data": {...}
-}
-```
-
-## GET /api/analytics/learner/:learnerId (ADMIN ONLY)
-Get learner analytics
-
----
-
-## Error Responses
-
-All error responses follow this format:
-
-```json
-{
-  "error": "Error message",
-  "status": 400,
-  "timestamp": "2026-09-15T10:30:00Z"
-}
-```
-
-## Status Codes
-- `200 OK` - Success
-- `201 Created` - Resource created
-- `400 Bad Request` - Invalid input
-- `401 Unauthorized` - Missing/invalid token
-- `403 Forbidden` - Insufficient permissions
-- `404 Not Found` - Resource not found
-- `409 Conflict` - Resource conflict (e.g., duplicate email)
-- `500 Internal Server Error` - Server error
+- Keep JWT and database secrets server-side.
+- Do not expose provider credentials in browser code.
+- Do not trust learner IDs, roles, scores, or correctness flags supplied by clients.
+- The API currently has no server-side token revocation or distributed rate limiter; treat this as an MVP, not a production-hardened deployment.
